@@ -1,0 +1,44 @@
+Options -Indexes +FollowSymLinks
+DirectoryIndex index.php
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Block direct access to sensitive directories
+    RewriteRule ^app(/|$)       - [F,L]
+    RewriteRule ^system(/|$)    - [F,L]
+    RewriteRule ^vendor(/|$)    - [F,L]
+    RewriteRule ^writable(/|$)  - [F,L]
+    RewriteRule ^tests(/|$)     - [F,L]
+
+    # Redirect trailing slashes (except real directories)
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^(.+)/$ /$1 [L,R=301]
+
+    # Admin folder contains static HTML, serve as-is
+    # Other requests that aren't real files → CI4 front controller
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteCond %{REQUEST_URI} !^/admin/
+    RewriteRule ^([\s\S]*)$ index.php/$1 [L,NC,QSA]
+
+    # Pass Authorization header to PHP
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule ^(.*)$ - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+</IfModule>
+
+<IfModule !mod_rewrite.c>
+    ErrorDocument 404 /index.php
+</IfModule>
+
+# Deny access to dotfiles (.env, .git, .htaccess, etc.)
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>
+
+# Deny access to sensitive files
+<FilesMatch "(^env$|composer\.(json|lock)|INSTALL\.txt|README\.md)">
+    Require all denied
+</FilesMatch>
+
+ServerSignature Off
